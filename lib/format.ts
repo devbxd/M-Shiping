@@ -12,6 +12,9 @@ export function date(iso: string) {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
+  awaiting_payment: "Awaiting payment",
+  paid: "Paid",
+  supplier_error: "Supplier error",
   pending: "To validate",
   confirmed: "Confirmed",
   purchased: "Bought from supplier",

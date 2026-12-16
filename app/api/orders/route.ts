@@ -2,7 +2,8 @@ import { ensurePricing } from "@/lib/pricing-store";
 import { NextResponse } from "next/server";
 import { getProduct } from "@/lib/products";
 import { createOrder, newOrderId } from "@/lib/orders";
-import { DELIVERY } from "@/lib/config";
+import { DELIVERY, WHISH_ENABLED } from "@/lib/config";
+import { createWhishPayment, whishConfigured } from "@/lib/whish";
 import { variantLabel, type Order, type OrderItem } from "@/lib/types";
 
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -61,23 +62,34 @@ export async function POST(req: Request) {
   const subtotal = +items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
   const delivery = subtotal >= DELIVERY.freeAbove ? 0 : DELIVERY.fee;
   const now = new Date().toISOString();
+  // Online Whish payment: the order waits for the payment, then goes to CJ automatically.
+  const online = WHISH_ENABLED && whishConfigured();
+  const firstStatus = online ? "awaiting_payment" : "pending";
   const order: Order = {
     id: newOrderId(),
     createdAt: now,
     updatedAt: now,
-    status: "pending",
+    status: firstStatus,
     customer,
-    payment: body.payment === "whish" ? "whish" : "cod",
+    payment: online || body.payment === "whish" ? "whish" : "cod",
     items,
     subtotal,
     delivery,
     total: +(subtotal + delivery).toFixed(2),
-    history: [{ at: now, status: "pending" }],
+    history: [{ at: now, status: firstStatus }],
   };
   try {
     await createOrder(order);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
+  if (online) {
+    try {
+      const pay = await createWhishPayment(order, new URL(req.url).origin);
+      return NextResponse.json({ id: order.id, payUrl: pay.payUrl });
+    } catch (err) {
+      return NextResponse.json({ error: "Online payment is unavailable right now. Please try again in a moment." }, { status: 502 });
+    }
   }
   return NextResponse.json({ id: order.id });
 }

@@ -84,11 +84,22 @@ export function Footer() {
           <div>
             <h6>Help</h6>
             <ul>
-              <li>Delivery in {DELIVERY.estimate}</li>
-              <li>Cash on delivery</li>
-              <li>Whish Money</li>
               <li>
-                <Link href="/bag">Your bag</Link>
+                <Link href="/shipping">Shipping · {DELIVERY.estimate}</Link>
+              </li>
+              <li>
+                <Link href="/refunds">Returns &amp; refunds</Link>
+              </li>
+              <li>
+                <Link href="/contact">Contact us</Link>
+              </li>
+              <li>
+                <a href={SHOP.whatsappLink} target="_blank" rel="noopener">
+                  WhatsApp {SHOP.phone}
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${SHOP.email}`}>{SHOP.email}</a>
               </li>
             </ul>
           </div>
@@ -110,7 +121,9 @@ export function Footer() {
           <span>
             &copy; {new Date().getFullYear()} {SHOP.name}
           </span>
-          <span>Prices in USD</span>
+          <span>
+            <Link href="/terms">Terms of sale</Link> · <Link href="/privacy">Privacy</Link> · Prices in USD
+          </span>
         </div>
       </div>
     </footer>

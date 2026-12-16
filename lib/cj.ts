@@ -7,7 +7,7 @@ const BASE = "https://developers.cjdropshipping.com/api2.0/v1";
 const TOKEN_FILE = path.join(process.cwd(), "data", ".cj-token.json");
 let memo: { token: string; expires: number } | null = null;
 
-async function token() {
+export async function token() {
   if (memo && memo.expires > Date.now() + 3600e3) return memo.token;
   try {
     const t = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8"));
@@ -52,4 +52,47 @@ export async function liveCost(pid: string, weight?: number) {
     vcosts,
     listed: Number(d.listedNum ?? 0),
   };
+}
+
+// ---- generic helpers -------------------------------------------------------
+type CJResponse<T> = { code: number; result: boolean; message: string; data: T };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// CJ allows about one request per second: on "too many requests", wait and retry once.
+const limited = (j: { code?: number; message?: string } | null, status: number) =>
+  status === 429 || j?.code === 1600200 || /too many|QPS|limit/i.test(j?.message ?? "");
+
+export async function cjGet<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+  const call = async () => {
+    const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, { headers: { "CJ-Access-Token": await token() }, cache: "no-store" });
+    return { res, json: (await res.json().catch(() => null)) as CJResponse<T> | null };
+  };
+  let { res, json } = await call();
+  if (limited(json, res.status)) {
+    await sleep(1300);
+    ({ res, json } = await call());
+  }
+  if (!json) throw new Error(`CJ ${path}: bad response`);
+  if (!json.result) throw new Error(`CJ ${path}: ${json.message ?? "request failed"}`);
+  return json.data;
+}
+
+export async function cjPost<T>(path: string, body: unknown): Promise<T> {
+  const call = async () => {
+    const res = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      headers: { "CJ-Access-Token": await token(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+    return { res, json: (await res.json().catch(() => null)) as CJResponse<T> | null };
+  };
+  let { res, json } = await call();
+  if (limited(json, res.status)) {
+    await sleep(1300);
+    ({ res, json } = await call());
+  }
+  if (!json) throw new Error(`CJ ${path}: bad response`);
+  if (!json.result) throw new Error(`CJ ${path}: ${json.message ?? "request failed"} (code ${json.code})`);
+  return json.data;
 }

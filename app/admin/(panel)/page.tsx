@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { listOrders } from "@/lib/orders";
+import { walletBalance } from "@/lib/cj-orders";
 import { date, money, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const TABS: (OrderStatus | "all")[] = ["pending", "confirmed", "purchased", "shipped", "delivered", "cancelled", "all"];
+const TABS: (OrderStatus | "all")[] = ["supplier_error", "paid", "awaiting_payment", "pending", "confirmed", "purchased", "shipped", "delivered", "cancelled", "all"];
+const LOW_WALLET = 30; // USD: warn below this
 
 export default async function Orders({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
   const s = ((await searchParams).s as OrderStatus | "all") || "pending";
@@ -15,6 +17,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const revenue = live.reduce((t, o) => t + o.total, 0);
   const margin = live.reduce((t, o) => t + o.items.reduce((m, i) => m + (i.price - i.cost) * i.qty, 0) + o.delivery, 0);
   const count = (st: string) => (st === "all" ? all.length : all.filter((o) => o.status === st).length);
+  let wallet: number | null = null;
+  try {
+    wallet = await walletBalance();
+  } catch {
+    wallet = null; // CJ unreachable or key missing: show "?"
+  }
+  const problems = count("supplier_error");
 
   return (
     <>
@@ -24,14 +33,35 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
           <h1>Orders</h1>
         </div>
         <span className="muted" style={{ fontSize: 13 }}>
-          Orders arrive as &ldquo;To validate&rdquo;. Call the customer, then validate.
+          Paid orders go to CJ automatically. Anything in &ldquo;Supplier error&rdquo; needs you.
         </span>
       </div>
 
+      {(problems > 0 || (wallet !== null && wallet < LOW_WALLET)) && (
+        <div className="alert-bar">
+          {problems > 0 && (
+            <Link href="/admin?s=supplier_error">
+              <b>{problems} paid order{problems > 1 ? "s" : ""} not sent to CJ.</b> Open and press Send to CJ.
+            </Link>
+          )}
+          {wallet !== null && wallet < LOW_WALLET && (
+            <span>
+              <b>CJ wallet low: {money(wallet)}.</b> Top it up so new orders go through.
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="kpis">
         <div>
-          <span className="eyebrow">To validate</span>
-          <b className="num">{count("pending")}</b>
+          <span className="eyebrow">CJ wallet</span>
+          <b className="num" style={{ color: wallet !== null && wallet < LOW_WALLET ? "var(--oxblood)" : undefined }}>
+            {wallet === null ? "?" : money(wallet)}
+          </b>
+        </div>
+        <div>
+          <span className="eyebrow">To validate / to send</span>
+          <b className="num">{count("pending") + count("paid") + problems}</b>
         </div>
         <div>
           <span className="eyebrow">In progress</span>

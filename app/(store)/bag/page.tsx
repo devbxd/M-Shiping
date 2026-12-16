@@ -2,7 +2,7 @@
 import { img } from "@/lib/img";
 import Link from "next/link";
 import { useCart } from "@/components/Cart";
-import { DELIVERY } from "@/lib/config";
+import { DELIVERY, WHISH_ENABLED } from "@/lib/config";
 import { money } from "@/lib/format";
 
 export default function Bag() {
@@ -75,7 +75,11 @@ export default function Bag() {
             <Link href="/checkout" className="btn block">
               Checkout
             </Link>
-            <small>Nothing is charged now. We call you to confirm, you pay at the door.</small>
+            <small>
+              {WHISH_ENABLED
+                ? "Secure payment with Whish at checkout. Delivered to your door anywhere in Lebanon."
+                : "Nothing is charged now. We call you to confirm, you pay at the door."}
+            </small>
           </aside>
         </div>
       )}

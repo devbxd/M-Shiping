@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/components/Cart";
-import { DELIVERY } from "@/lib/config";
+import { DELIVERY, WHISH_ENABLED } from "@/lib/config";
 import { money } from "@/lib/format";
 
 const REGIONS = [
@@ -54,6 +54,10 @@ export default function Checkout() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong");
       clear();
+      if (data.payUrl) {
+        window.location.href = data.payUrl; // Whish Pay page, then back to /order/<id>
+        return;
+      }
       router.push(`/order/${data.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -120,22 +124,34 @@ export default function Checkout() {
           </div>
 
           <h2 className="form-title" style={{ marginTop: 12 }}>Payment</h2>
-          <div className="choice">
-            <label>
-              <input type="radio" name="payment" value="cod" defaultChecked />
-              <span>
-                Cash on delivery
-                <small>Pay the courier in USD when your order arrives.</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="payment" value="whish" />
-              <span>
-                Whish Money
-                <small>We send you the Whish details when we call to confirm.</small>
-              </span>
-            </label>
-          </div>
+          {WHISH_ENABLED ? (
+            <div className="choice">
+              <label>
+                <input type="radio" name="payment" value="whish" defaultChecked />
+                <span>
+                  Pay with Whish
+                  <small>You pay securely with your Whish account on the next page. Your order ships right after.</small>
+                </span>
+              </label>
+            </div>
+          ) : (
+            <div className="choice">
+              <label>
+                <input type="radio" name="payment" value="cod" defaultChecked />
+                <span>
+                  Cash on delivery
+                  <small>Pay the courier in USD when your order arrives.</small>
+                </span>
+              </label>
+              <label>
+                <input type="radio" name="payment" value="whish" />
+                <span>
+                  Whish Money
+                  <small>We send you the Whish details when we call to confirm.</small>
+                </span>
+              </label>
+            </div>
+          )}
         </div>
 
         <aside className="summary">
@@ -158,11 +174,12 @@ export default function Checkout() {
           </div>
           {error && <p className="error">{error}</p>}
           <button className="btn block" disabled={busy || !ready}>
-            {busy ? "Sending…" : "Place order"}
+            {busy ? "Sending…" : WHISH_ENABLED ? "Continue to payment" : "Place order"}
           </button>
           <small>
-            Your order is reviewed by our team before anything is bought. We&rsquo;ll call or WhatsApp you to
-            confirm within 24 hours.
+            {WHISH_ENABLED
+              ? "You pay with Whish on the next page. As soon as the payment is confirmed, your order is placed and you receive a tracking number."
+              : "Your order is reviewed by our team before anything is bought. We\u2019ll call or WhatsApp you to confirm within 24 hours."}
           </small>
         </aside>
       </form>

@@ -50,12 +50,44 @@ export function OrderActions({ order }: { order: Order }) {
   }
 
   const next = NEXT[order.status];
+  const cjItems = order.items.every((i) => i.supplier === "cj");
+  const canSendToCJ =
+    cjItems &&
+    ["paid", "supplier_error", "pending", "confirmed", "awaiting_payment"].includes(order.status) &&
+    (!order.supplierOrderRef || order.supplierOrderRef.startsWith("sending:"));
+  const [cjMsg, setCjMsg] = useState("");
+
+  async function sendToCJ() {
+    const needsPayment = ["pending", "confirmed", "awaiting_payment"].includes(order.status);
+    if (needsPayment && !confirm("Has the customer really paid? This will order and pay the items at CJ from your wallet.")) return;
+    setBusy(true);
+    setCjMsg("");
+    const res = await fetch(`/api/admin/orders/${order.id}/fulfill`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markPaid: needsPayment }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    setCjMsg(res.ok ? `Sent to CJ (order ${json.cjOrderId})` : json.error ?? "CJ order failed");
+    router.refresh();
+  }
   const closed = order.status === "cancelled" || order.status === "delivered";
 
   return (
     <div className="admin-box">
       <span className="eyebrow">Actions</span>
+      {order.status === "supplier_error" && (
+        <p className="error" style={{ whiteSpace: "pre-wrap" }}>
+          The automatic CJ order failed. Check the note below (often: CJ wallet too low), fix it, then press Send to CJ.
+        </p>
+      )}
       <div className="actions">
+        {canSendToCJ && (
+          <button className="btn" disabled={busy} onClick={sendToCJ}>
+            Send to CJ
+          </button>
+        )}
         {next && (
           <button className="btn" disabled={busy} onClick={() => patch({ status: next.to, supplierOrderRef: ref, tracking })}>
             {next.label}
@@ -79,6 +111,7 @@ export function OrderActions({ order }: { order: Order }) {
           </button>
         )}
       </div>
+      {cjMsg && <p style={{ fontSize: 13, margin: 0 }}>{cjMsg}</p>}
       <div className="field">
         <label>Supplier order no.</label>
         <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. AliExpress 8123…" />

@@ -3,7 +3,15 @@ export const SHOP = {
   name: "M&Shopping",
   tagline: "Everything, delivered to Lebanon.",
   currency: "USD",
+  email: "boudytwitch@gmail.com",
+  phone: "+961 71 335 614",
+  whatsappLink: "https://wa.me/96171335614",
+  city: "Beirut, Lebanon",
 };
+
+// Online payment with Whish Pay. Turned on with NEXT_PUBLIC_WHISH_ENABLED=true once
+// Whish has approved the merchant account and the API keys are set.
+export const WHISH_ENABLED = process.env.NEXT_PUBLIC_WHISH_ENABLED === "true";
 
 // Delivery inside Lebanon, charged once per order.
 export const DELIVERY = {

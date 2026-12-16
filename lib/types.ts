@@ -33,6 +33,9 @@ export type Variant = {
 export const variantLabel = (v: Pick<Variant, "options">) => Object.values(v.options).join(" / ");
 
 export type OrderStatus =
+  | "awaiting_payment" // created, customer is paying with Whish
+  | "paid" // Whish confirmed the payment, about to be sent to the supplier
+  | "supplier_error" // paid, but the automatic supplier order failed: needs attention
   | "pending" // received, waiting for our validation
   | "confirmed" // we called/WhatsApp'd the customer, order is real
   | "purchased" // we bought it from the supplier
@@ -73,7 +76,10 @@ export type Order = {
   delivery: number;
   total: number;
   supplierOrderRef?: string;
+  supplierCost?: number; // what CJ actually charged (products + shipping)
+  paymentRef?: string; // Whish payment reference
   tracking?: string;
+  trackingUrl?: string;
   adminNote?: string;
   history: { at: string; status: OrderStatus; note?: string }[];
 };

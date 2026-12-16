@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { updateOrder } from "@/lib/orders";
 import type { OrderStatus } from "@/lib/types";
 
-const STATUSES: OrderStatus[] = ["pending", "confirmed", "purchased", "shipped", "delivered", "cancelled"];
+const STATUSES: OrderStatus[] = ["awaiting_payment", "paid", "supplier_error", "pending", "confirmed", "purchased", "shipped", "delivered", "cancelled"];
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

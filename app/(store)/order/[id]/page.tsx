@@ -7,7 +7,7 @@ import { DELIVERY } from "@/lib/config";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Order received" };
 
-const FLOW = [
+const MANUAL_FLOW = [
   ["pending", "Order received"],
   ["confirmed", "Confirmed with you by phone"],
   ["purchased", "Sourced from the supplier"],
@@ -15,10 +15,22 @@ const FLOW = [
   ["delivered", "Delivered"],
 ] as const;
 
+const ONLINE_FLOW = [
+  ["awaiting_payment", "Payment"],
+  ["paid", "Paid"],
+  ["purchased", "Being prepared"],
+  ["shipped", "On its way"],
+  ["delivered", "Delivered"],
+] as const;
+
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const o = await getOrder((await params).id);
   if (!o) notFound();
-  const reached = FLOW.findIndex(([s]) => s === o.status);
+  const online = ["awaiting_payment", "paid", "supplier_error"].includes(o.status) || !!o.paymentRef;
+  const FLOW = online ? ONLINE_FLOW : MANUAL_FLOW;
+  // the customer never sees internal problems: a supplier error shows as "Paid" while we fix it
+  const shownStatus = o.status === "supplier_error" ? "paid" : o.status;
+  const reached = FLOW.findIndex(([s]) => s === shownStatus);
   const first = o.customer.name.split(" ")[0];
 
   return (
@@ -30,9 +42,28 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </h1>
         {o.status !== "cancelled" && (
           <p style={{ margin: 0, fontSize: 17, color: "var(--ink-2)", maxWidth: 560 }}>
-            We&rsquo;ve received your order. Someone from our team will call or WhatsApp you on{" "}
-            <b style={{ fontWeight: 500 }}>{o.customer.phone}</b> to confirm it. Expected delivery: {DELIVERY.estimate}{" "}
-            after confirmation.
+            {o.status === "awaiting_payment" ? (
+              <>Your order is waiting for its Whish payment. If you closed the payment page, contact us and we&rsquo;ll send you a new link.</>
+            ) : online ? (
+              <>Your payment is confirmed and your order is on its way to being shipped. Expected delivery: {DELIVERY.estimate}.</>
+            ) : (
+              <>
+                We&rsquo;ve received your order. Someone from our team will call or WhatsApp you on{" "}
+                <b style={{ fontWeight: 500 }}>{o.customer.phone}</b> to confirm it. Expected delivery: {DELIVERY.estimate} after
+                confirmation.
+              </>
+            )}
+          </p>
+        )}
+        {o.tracking && (
+          <p style={{ margin: 0, fontSize: 15 }}>
+            Tracking number: <b>{o.tracking}</b>
+            {o.trackingUrl && (
+              <>
+                {" "}
+                · <a className="link-arrow" href={o.trackingUrl} target="_blank" rel="noopener">Track my parcel</a>
+              </>
+            )}
           </p>
         )}
         {o.status !== "cancelled" && (

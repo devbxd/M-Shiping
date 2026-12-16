@@ -30,7 +30,7 @@ export async function createOrder(order: Order) {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "supplierOrderRef" | "tracking" | "adminNote">>,
+  patch: Partial<Pick<Order, "status" | "supplierOrderRef" | "supplierCost" | "paymentRef" | "tracking" | "trackingUrl" | "adminNote">>,
   note?: string,
 ) {
   const all = await read();
